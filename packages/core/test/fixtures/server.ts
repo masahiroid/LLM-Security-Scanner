@@ -35,6 +35,7 @@ app.post('/eval', (req, res) => {
 export async function summarize(userText: string) {
   const completion = await openai.chat.completions.create({
     model: 'gpt-4o',
+    max_tokens: 512,
     messages: [{ role: 'user', content: userText }],
   });
   const html = completion.choices[0].message.content ?? '';

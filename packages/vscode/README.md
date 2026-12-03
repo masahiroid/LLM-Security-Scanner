@@ -33,6 +33,8 @@ AI output can be incorrect or manipulated by source comments. Findings and basel
   SQL Injection (Raw ORM & parameterized queries), Command Injection (`exec`, `spawn`, `shell=True`), Code Injection (`eval`, `new Function`), Insecure Deserialization (`pickle`, `unserialize`, `yaml.unsafe_load`), Cross-Site Scripting (XSS), Server-Side Template Injection (SSTI), and Path Traversal / File Inclusion.
 - **OWASP LLM05 (Insecure Output Handling) & Agentic Security**:
   Tracks responses from OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, and Vercel AI SDK, as well as AI Agent tool calls (`tool_call.function.arguments`, `tool_input`) and **Model Context Protocol (MCP)** tool handlers (`request.params.arguments`) directly to dangerous sinks (`innerHTML`, `sqlite3.execute`, `subprocess.run`, `eval`).
+- **OWASP LLM Top 10 (2025) coverage — v2.2.0**:
+  Adds LLM06 Excessive Agency (agent tools that run shell / code / file writes without `needsApproval`, `interrupt()` or a confirmation step), LLM07 System Prompt Leakage (connection strings or passwords in system prompts), LLM08 Vector & Embedding Weaknesses (untrusted input indexed into vector stores or used as RAG metadata filters), and LLM10 Unbounded Consumption (direct LLM API calls without `max_tokens`).
 - **Cross-File Taint Analysis (`ProjectIndex`)**:
   Automatically indexes function summaries across files in your workspace to track LLM outputs, user inputs, custom sanitizers, and sink wrappers across module boundaries.
 - **Interactive Tree View, Dataflow Graph & Activity Bar**:
@@ -115,6 +117,10 @@ sinks:                       # Custom dangerous sink functions
 | `LLM01-PROMPTI-001` | **OWASP LLM01** System Prompt Injection | High |
 | `LLM02-SECRET-001` | **OWASP LLM02** Hardcoded API Key / Secret | High |
 | `LLM05-*-001` | **OWASP LLM05** Insecure LLM Output Handling | Critical / High |
+| `LLM06-AGENCY-001` | **OWASP LLM06** Excessive Agency (unapproved dangerous tool action, v2.2.0) | High |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** Secret Embedded in System Prompt (v2.2.0) | High |
+| `LLM08-VECTOR-001` | **OWASP LLM08** Unvalidated Data in Vector Store (v2.2.0) | Medium |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** LLM Call Without Output Token Limit (v2.2.0) | Low |
 | `LLMSCAN-SUPPRESS-001` | Suppression comment without reason | Low |
 
 ---

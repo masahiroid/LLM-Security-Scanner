@@ -1,4 +1,4 @@
-import { KIND_META, OWASP_A05, OWASP_LLM05, SUPPRESSION_RULE_ID } from './rules';
+import { KIND_META, owaspForRuleId, SUPPRESSION_RULE_ID } from './rules';
 import { SARIF_TRIAGE_PROPERTY } from './constants';
 import type { Finding, Severity, TriageSummary } from './types';
 
@@ -44,7 +44,7 @@ function ruleDescriptor(f: Finding) {
   const meta = KIND_META[f.kind];
   const fix = meta.fix[f.language === 'python' ? 'python' : f.language === 'php' ? 'php' : 'javascript'];
   const llm = f.ruleId.startsWith('LLM05');
-  const owasp = llm ? OWASP_LLM05 : OWASP_A05;
+  const owasp = owaspForRuleId(f.ruleId);
   return {
     id: f.ruleId,
     name: llm ? `LLM05 ${meta.title}` : meta.title,

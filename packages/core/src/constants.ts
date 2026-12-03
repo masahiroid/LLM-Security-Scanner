@@ -6,7 +6,7 @@ import type { Confidence, OriginKind, Severity, TriageProvider } from './types';
  */
 
 /** スキャナーのパッケージバージョン */
-export const LLMSCAN_VERSION = '2.1.0';
+export const LLMSCAN_VERSION = '2.2.0';
 
 /** トレース経路に記録する最大ステップ数 */
 export const MAX_TRACE_STEPS = 12;
@@ -158,6 +158,49 @@ export const HARDCODED_API_KEY_REGEX =
 
 /** シークレット検出時にマスク表示する先頭文字数 */
 export const MASKED_SECRET_PREFIX_LENGTH = 8;
+
+// --- OWASP LLM06: 過剰な権限付与（エージェントツール定義） ---
+/** エージェントのツールを定義する呼び出し（引数内の関数をツール本体として扱う） */
+export const TOOL_DEFINITION_CALL_REGEX =
+  /(^|\.)(tool|DynamicTool|DynamicStructuredTool|StructuredTool\.from_function|Tool\.from_function|FunctionTool\.from_defaults|createTool)$/;
+/** ツール本体を示すデコレータ（Python） */
+export const TOOL_DECORATOR_REGEX = /^@\s*([\w.]+\.)?(tool|function_tool)\b/;
+/** ツール内で危険とみなす処理の種類（シンク種別） */
+export const AGENCY_DANGEROUS_SINK_KINDS: ReadonlySet<string> = new Set(['cmdi', 'codei']);
+/** ツール内で危険とみなすファイル書き込み・削除・外部送信 */
+export const AGENCY_DANGEROUS_CALL_REGEX =
+  /^(subprocess\.(run|call|Popen|check_call|check_output)|os\.(system|popen|remove|unlink|rmdir)|shutil\.(rmtree|move)|(fs|fs\.promises|fsPromises)\.(writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)|(child_process\.)?(spawn|spawnSync|execFile|execFileSync)|file_put_contents|unlink|shell_exec|passthru|proc_open|system)$|\.(write_text|write_bytes)$/;
+/** 承認ステップがあるとみなす呼び出し・キー */
+export const AGENCY_APPROVAL_REGEX =
+  /\b(needsApproval|requireApproval|require_approval|requires_approval|human_approval|humanApproval|interrupt|confirm|approve|ask_user|askUser|input)\s*[:=(]/;
+
+// --- OWASP LLM07: システムプロンプト漏えい ---
+/** システムプロンプト内の機密値（API キー・接続文字列・パスワード） */
+export const SYSTEM_PROMPT_SECRET_REGEX =
+  /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp|mssql):\/\/[^\s:/@'"`]+:[^\s@'"`]+@|\b(?:password|passwd|pwd|api[_-]?key|secret|token)\s*[:=]\s*['"]?[^\s'"`{}$]{6,}/i;
+
+// --- OWASP LLM08: ベクトル / 埋め込みの弱点 ---
+/** RAG インデックスへの投入メソッド（メソッド名のみで判定できるもの） */
+export const VECTOR_INGEST_METHOD_REGEX =
+  /^(add_texts|aadd_texts|add_documents|aadd_documents|from_texts|afrom_texts|from_documents|afrom_documents|addDocuments|addVectors|fromTexts|fromDocuments)$/;
+/** 汎用名のため、レシーバがベクトルストアらしい場合のみ投入とみなすメソッド */
+export const VECTOR_GENERIC_INGEST_METHOD_REGEX = /^(upsert|add|insert)$/;
+export const VECTOR_STORE_RECEIVER_REGEX =
+  /(vector|vectorstore|vector_store|vectorStore|store|index|collection|pinecone|chroma|qdrant|weaviate|milvus|faiss|pgvector|lancedb)$/i;
+/** 検索メソッド（メタデータフィルタの引数のみ検査する） */
+export const VECTOR_SEARCH_METHOD_REGEX =
+  /^(a?similarity_search\w*|max_marginal_relevance_search|similaritySearch\w*|maxMarginalRelevanceSearch|as_retriever|asRetriever)$/;
+/** 汎用名のため、レシーバがベクトルストアらしい場合のみ検索とみなすメソッド */
+export const VECTOR_GENERIC_SEARCH_METHOD_REGEX = /^(query|search)$/;
+export const VECTOR_FILTER_KEY_REGEX = /^['"`]?(filter|where|where_document|metadata_filter|search_kwargs)['"`]?$/;
+
+// --- OWASP LLM10: 無制限な消費 ---
+/** 出力トークン上限を指定すべき LLM API の直接呼び出し */
+export const UNBOUNDED_LLM_CALL_REGEX =
+  /(^|\.)(chat\.completions\.create|completions\.create|responses\.create|generate_content|generateContent)$/;
+/** 出力トークン上限の指定キー */
+export const MAX_TOKENS_KEY_REGEX =
+  /^['"`]?(max_tokens|max_completion_tokens|max_output_tokens|maxTokens|maxOutputTokens|max_new_tokens|generation_config|generationConfig|config)['"`]?$/;
 
 /** クロスファイル関数要約でレシーバ付き呼び出し（obj.method）から除外する汎用メソッド名 */
 export const AMBIGUOUS_SUMMARY_NAMES = new Set([

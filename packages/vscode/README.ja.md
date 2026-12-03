@@ -35,6 +35,8 @@ AI の判定・修正は誤りやコード中の指示による影響を含む�
   SQL インジェクション（生クエリ・各種 ORM）、OS コマンドインジェクション（`exec`, `spawn`, `shell=True`）、コード実行（`eval`, `new Function`）、安全でないデシリアライズ（`pickle`, `unserialize`, `yaml.unsafe_load`）、XSS、テンプレートインジェクション（SSTI）、ファイルインクルード（パストラバーサル）。
 - **OWASP LLM05（不適切な出力処理）& Agentic セキュリティの追跡**:
   OpenAI、Anthropic、Gemini、Ollama、LangChain、LlamaIndex、Vercel AI SDK 等の応答に加え、AI エージェントのツール呼び出し引数（`tool_call.function.arguments`, `tool_input`）や **Model Context Protocol (MCP)** のツール引数（`request.params.arguments`）を SQL・eval・シェル・innerHTML に渡している危険な箇所を特定。
+- **OWASP LLM Top 10 (2025) の対応拡大 — v2.2.0**:
+  LLM06 過剰な権限付与（`needsApproval`・`interrupt()` 等の承認なしにシェル・コード実行・ファイル書き込みを行うエージェントツール）、LLM07 システムプロンプト漏えい（接続文字列・パスワードの埋め込み）、LLM08 ベクトル/埋め込みの弱点（外部入力のベクトルストア投入・RAG メタデータフィルタへの使用）、LLM10 無制限な消費（`max_tokens` のない LLM API 呼び出し）を新たに検出。
 - **クロスファイル（複数ファイル間）汚染追跡 (`ProjectIndex`)**:
   ワークスペース内の各ファイルで定義された関数の要約（汚染源・無害化関数・危険なシンクラッパー）を自動インデックス化し、別ファイルのヘルパー関数をまたぐ `Source -> Cross-File Helper -> Sink` の経路を追跡。
 - **サイドバー・データフローグラフ & アクティビティバー連携**:
@@ -117,6 +119,10 @@ sinks:                       # 自作の危険な処理・シンク関数
 | `LLM01-PROMPTI-001` | **OWASP LLM01** システムプロンプトインジェクション | High |
 | `LLM02-SECRET-001` | **OWASP LLM02** ハードコードされた API キー・機密情報 | High |
 | `LLM05-*-001` | **OWASP LLM05** 不適切な出力処理 | Critical / High |
+| `LLM06-AGENCY-001` | **OWASP LLM06** 過剰な権限付与（承認なしの危険なツール処理、v2.2.0） | High |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** システムプロンプトへの機密情報の埋め込み（v2.2.0） | High |
+| `LLM08-VECTOR-001` | **OWASP LLM08** ベクトルストアへの未検証データ投入（v2.2.0） | Medium |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** 出力トークン上限のない LLM 呼び出し（v2.2.0） | Low |
 | `LLMSCAN-SUPPRESS-001` | 理由のない抑制コメント | Low |
 
 ---

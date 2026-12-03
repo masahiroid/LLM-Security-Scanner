@@ -35,6 +35,8 @@ AI の判定・修正は誤りやコード中の指示による影響を含む�
   SQL インジェクション（生クエリおよび ORM）、OS コマンドインジェクション（`exec`, `spawn`, `shell=True`）、コードインジェクション（`eval`, `new Function`）、安全でないデシリアライズ（`pickle`, `yaml.unsafe_load`, `unserialize`）、クロスサイトスクリプティング（XSS）、サーバーサイドテンプレートインジェクション（SSTI）、ファイルインクルード（パストラバーサル）を検出。
 - **OWASP LLM05（不適切な出力処理）& Agentic セキュリティの追跡**:
   OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, Vercel AI SDK などの LLM 応答に加え、AI エージェントのツール呼び出し引数（`tool_call.function.arguments`, `tool_input`）や **Model Context Protocol (MCP)** のツール引数（`request.params.arguments`）が出力シンク（SQL、eval、シェル、innerHTML 等）へ渡る危険な経路を自動検出。
+- **OWASP LLM Top 10 (2025) の対応拡大 — v2.2.0**:
+  LLM06 過剰な権限付与（`needsApproval`・`interrupt()` 等の承認なしにシェル・コード実行・ファイル書き込みを行うエージェントツール）、LLM07 システムプロンプト漏えい（接続文字列・パスワードの埋め込み）、LLM08 ベクトル/埋め込みの弱点（外部入力のベクトルストア投入・RAG メタデータフィルタへの使用）、LLM10 無制限な消費（`max_tokens` のない LLM API 呼び出し）を新たに検出。
 - **高精度な無害化判定（誤検知防止）**:
   **Zod** スキーマ検証、**Yup**、**Pydantic**、暗号学的ハッシュ（`hashlib`, `crypto.createHash`, `bin2hex`）、単項数値変換（`+x`, `Number()`, `int()`, `filter_var`）などを安全と自動判定。
 - **カスタムルール定義 (`.llmscan.yml`)**:
@@ -152,6 +154,10 @@ node packages/cli/dist/cli.js scan --triage --triage-provider anthropic --triage
 | `LLM01-PROMPTI-001` | **OWASP LLM01** | High | 信頼できない外部入力のシステムプロンプト（`system` / `developer`）への直接結合 |
 | `LLM02-SECRET-001` | **OWASP LLM02** | High | ソースコード内にハードコードされた API キー・機密トークン |
 | `LLM05-*-001` | **OWASP LLM05** | Critical / High | LLM の応答が危険な処理へ到達（不適切な出力処理） |
+| `LLM06-AGENCY-001` | **OWASP LLM06** | High | エージェントのツール（`@tool`・`tool({ execute })`・`DynamicTool`）が承認ステップなしにシェル・コード実行・ファイル書き込みを行う（v2.2.0） |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** | High | システムプロンプトに接続文字列・パスワード・トークンを埋め込んでいる（v2.2.0） |
+| `LLM08-VECTOR-001` | **OWASP LLM08** | Medium | 外部入力をそのままベクトルストアへ投入、または RAG のメタデータフィルタに使用（v2.2.0） |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** | Low | 出力トークン上限（`max_tokens`）のない LLM API 呼び出し（v2.2.0） |
 | `LLMSCAN-SUPPRESS-001` | 理由のない抑制 | Low | 理由の明記がない抑制コメント |
 
 ---

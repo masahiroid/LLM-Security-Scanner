@@ -8,7 +8,7 @@ const openai = new OpenAI();
 const ollama = new Ollama({ host: 'http://localhost:11434' });
 
 export async function aliasedExec() {
-  const response = await openai.responses.create({ model: 'm', input: 'hi' });
+  const response = await openai.responses.create({ model: 'm', input: 'hi', max_output_tokens: 256 });
   run(response.output_text); // expect: LLM05-CMDI-001
   runCjs(response.output_text); // expect: LLM05-CMDI-001
   // 安全：固定のコマンド
@@ -28,7 +28,7 @@ export async function unrelatedChat(room: { chat(): Promise<string> }) {
 }
 
 export async function sameNameInOtherScope() {
-  const response = await openai.responses.create({ model: 'm', input: 'hi' });
+  const response = await openai.responses.create({ model: 'm', input: 'hi', max_output_tokens: 256 });
   console.log(response.output_text);
 }
 export function otherScope(response: string) {
