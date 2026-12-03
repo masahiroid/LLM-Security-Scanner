@@ -7,10 +7,12 @@ import {
   ROLE_KEY_REGEX,
   SYSTEM_MESSAGE_CALL_REGEX,
   SYSTEM_PROMPT_KEY_REGEX,
+  SYSTEM_PROMPT_SECRET_REGEX,
   SYSTEM_ROLE_VALUE_REGEX,
 } from '../constants';
 import type { CallInfo, FileContext, LanguageSpec } from '../languages/spec';
 import { named } from './ast-utils';
+import { isListOrArrayNode, isObjectOrDictNode, iterateKeyValues } from './literal-utils';
 
 /**
  * LLM 呼び出しからシステムプロンプト（system / developer ロールや system 引数）として
@@ -94,39 +96,6 @@ function extractSystemNodesFromMessages(messagesNode: Node): Node[] {
   return results;
 }
 
-function isObjectOrDictNode(node: Node): boolean {
-  return (
-    node.type === 'dictionary' ||
-    node.type === 'object' ||
-    node.type === 'array_creation_expression'
-  );
-}
-
-function isListOrArrayNode(node: Node): boolean {
-  return (
-    node.type === 'list' ||
-    node.type === 'array' ||
-    node.type === 'array_creation_expression'
-  );
-}
-
-function iterateKeyValues(node: Node): { keyText: string; valueNode: Node }[] {
-  const entries: { keyText: string; valueNode: Node }[] = [];
-  for (const child of named(node)) {
-    if (child.type === 'pair') {
-      const k = child.childForFieldName('key');
-      const v = child.childForFieldName('value');
-      if (k && v) entries.push({ keyText: k.text.trim(), valueNode: v });
-    } else if (child.type === 'array_element_initializer') {
-      const parts = named(child);
-      if (parts.length === 2) {
-        entries.push({ keyText: parts[0].text.trim(), valueNode: parts[1] });
-      }
-    }
-  }
-  return entries;
-}
-
 /**
  * 文字列リテラル AST ノードからハードコードされた API キーを検出する（OWASP LLM02 検査用）
  * 検出された場合はマスク済みのキー識別子（例: `sk-proj-...`）を返す
@@ -136,4 +105,11 @@ export function detectHardcodedSecret(node: Node): string | null {
   if (!m) return null;
   const raw = m[1];
   return `${raw.slice(0, MASKED_SECRET_PREFIX_LENGTH)}...`;
+}
+
+/**
+ * システムプロンプトとして渡されるノードに接続文字列・パスワード等の機密値が含まれるか（OWASP LLM07 検査用）
+ */
+export function containsSystemPromptSecret(node: Node): boolean {
+  return SYSTEM_PROMPT_SECRET_REGEX.test(node.text);
 }

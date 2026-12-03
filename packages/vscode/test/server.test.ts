@@ -156,7 +156,7 @@ describe('Language Server', () => {
       `import OpenAI from 'openai';
 const openai = new OpenAI();
 export async function render(q: string) {
-  const r = await openai.chat.completions.create({ model: 'gpt-4o', messages: [{ role: 'user', content: q }] });
+  const r = await openai.chat.completions.create({ model: 'gpt-4o', max_tokens: 256, messages: [{ role: 'user', content: q }] });
   document.body.innerHTML = r.choices[0].message.content ?? '';
 }
 `,

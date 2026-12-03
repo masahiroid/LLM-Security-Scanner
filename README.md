@@ -33,6 +33,8 @@ AI output can be incorrect or manipulated by source comments. Findings and basel
   Detects SQL Injection (raw queries & ORMs), OS Command Injection (`exec`, `spawn`, `shell=True`), Code Injection (`eval`, `new Function`), Insecure Deserialization (`pickle`, `yaml.unsafe_load`, `unserialize`), Cross-Site Scripting (XSS), Server-Side Template Injection (SSTI), and File Inclusion / Path Traversal.
 - **OWASP LLM05 (Insecure Output Handling) & Agentic Security**:
   Traces data flow from LLM model outputs (OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, Vercel AI SDK) as well as AI agent tool calls (`tool_call.function.arguments`, `tool_input`) and **Model Context Protocol (MCP)** tool handlers (`request.params.arguments`) directly to dangerous sinks (such as dynamic execution, database queries, and raw HTML rendering).
+- **OWASP LLM Top 10 (2025) coverage — v2.2.0**:
+  Adds LLM06 Excessive Agency (agent tools that run shell / code / file writes without `needsApproval`, `interrupt()` or a confirmation step), LLM07 System Prompt Leakage (connection strings or passwords in system prompts), LLM08 Vector & Embedding Weaknesses (untrusted input indexed into vector stores or used as RAG metadata filters), and LLM10 Unbounded Consumption (direct LLM API calls without `max_tokens`).
 - **Intelligent Taint & Sanitizer Algebra**:
   Recognizes safe validation barriers including **Zod** schema parsing, **Yup**, **Pydantic** validation, cryptographic hash digests (`hashlib`, `crypto.createHash`, `bin2hex`), and type coercions (`+x`, `Number()`, `int()`, `filter_var`).
 - **Custom Rule Definitions (`.llmscan.yml`)**:
@@ -150,6 +152,10 @@ node packages/cli/dist/cli.js scan --triage --triage-provider anthropic --triage
 | `LLM01-PROMPTI-001` | **OWASP LLM01** | High | Untrusted input concatenated into `system` / `developer` prompt |
 | `LLM02-SECRET-001` | **OWASP LLM02** | High | Hardcoded LLM / Cloud API key or token in source code |
 | `LLM05-*-001` | **OWASP LLM05** | Critical / High | LLM output flowing directly to dangerous sink |
+| `LLM06-AGENCY-001` | **OWASP LLM06** | High | Agent tool (`@tool`, `tool({ execute })`, `DynamicTool`) runs shell / code / file writes without an approval step (v2.2.0) |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** | High | Connection string, password or token embedded in a system prompt (v2.2.0) |
+| `LLM08-VECTOR-001` | **OWASP LLM08** | Medium | Untrusted input indexed into a vector store or used as a RAG metadata filter (v2.2.0) |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** | Low | Direct LLM API call without an output token limit (`max_tokens`) (v2.2.0) |
 | `LLMSCAN-SUPPRESS-001` | Invalid Suppression | Low | Suppression comment without reason |
 
 ---

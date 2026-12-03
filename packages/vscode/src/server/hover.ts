@@ -8,6 +8,7 @@ import {
 } from '@llmscan/core';
 
 import { translateTraceStep } from './diagnostics';
+import { englishSummary, owaspLlmPrefix } from './finding-labels';
 
 export { getLanguageFamily };
 
@@ -15,19 +16,11 @@ export function createHoverMarkdown(f: Finding, isJa = true): string {
   if (f.kind === 'suppression') return `**LLMScan** \`${f.ruleId}\`\n\n${f.message}`;
   const meta = KIND_META[f.kind];
   const isLlm05 = f.ruleId.startsWith('LLM05');
-  const isLlm01 = f.ruleId.startsWith('LLM01');
-  const isLlm02 = f.ruleId.startsWith('LLM02');
   const owasp = owaspForRuleId(f.ruleId);
   const family = getLanguageFamily(f.language);
 
   if (isJa) {
-    const llmPrefixJa = isLlm05
-      ? 'LLM05 不適切な出力処理 / '
-      : isLlm01
-        ? 'LLM01 プロンプトインジェクション / '
-        : isLlm02
-          ? 'LLM02 機密情報の漏洩 / '
-          : '';
+    const llmPrefixJa = owaspLlmPrefix(f.ruleId, true);
     const lines = [
       `**LLMScan** \`${f.ruleId}\` — ${llmPrefixJa}${meta.title}`,
       '',
@@ -59,23 +52,8 @@ export function createHoverMarkdown(f: Finding, isJa = true): string {
   }
 
   // Pure English
-  const llmPrefixEn = isLlm05
-    ? 'LLM05 Insecure Output Handling / '
-    : isLlm01
-      ? 'LLM01 Prompt Injection / '
-      : isLlm02
-        ? 'LLM02 Sensitive Information Disclosure / '
-        : '';
-  const originLabel =
-    f.origin === 'llm'
-      ? 'LLM output'
-      : f.origin === 'user'
-        ? 'Untrusted user input'
-        : 'Function parameter';
-  const summaryEn =
-    f.kind === 'secret'
-      ? 'Hardcoded API key or secret detected in source code.'
-      : `${originLabel} flows into dangerous sink without sanitization.`;
+  const llmPrefixEn = owaspLlmPrefix(f.ruleId, false);
+  const summaryEn = englishSummary(f);
   const lines = [
     `**LLMScan** \`${f.ruleId}\` — ${llmPrefixEn}${meta.titleEn}`,
     '',

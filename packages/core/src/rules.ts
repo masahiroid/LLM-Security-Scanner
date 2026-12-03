@@ -227,13 +227,99 @@ export const KIND_META: Record<SinkKind, KindMeta> = {
       php: 'Load API keys from environment variables (`getenv("OPENAI_API_KEY")`) instead of hardcoding.',
     },
   },
+  agency: {
+    code: 'AGENCY',
+    title: '過剰な権限付与（エージェントツール）',
+    titleEn: 'Excessive Agency (Agent Tool)',
+    cwe: 'CWE-250',
+    baseSeverity: 'high',
+    why: 'LLM が自律的に呼び出すツールの中でシェル実行・コード実行・ファイル書き込み等を承認ステップなしに行うと、プロンプトインジェクション経由で破壊的な操作を実行されます。',
+    whyEn: 'Agent tools that run shell commands, evaluate code, or modify files without a human approval step let prompt injection trigger destructive actions.',
+    fix: {
+      python: 'ツールの機能を必要最小限（読み取り専用・許可リストのコマンドのみ）に絞り、破壊的な操作の前に人間の承認（LangGraph の `interrupt()` 等）を挟みます。',
+      javascript: 'ツールの機能を必要最小限に絞り、破壊的な操作には `needsApproval: true` などの承認ステップを設けます。',
+      php: 'ツールの機能を必要最小限に絞り、破壊的な操作の前に人間の承認を挟みます。',
+    },
+    fixEn: {
+      python: 'Limit tools to the minimum capability (read-only, allowlisted commands) and require human approval (e.g. LangGraph `interrupt()`) before destructive actions.',
+      javascript: 'Limit tools to the minimum capability and require an approval step such as `needsApproval: true` for destructive actions.',
+      php: 'Limit tools to the minimum capability and require human approval before destructive actions.',
+    },
+  },
+  syspromptleak: {
+    code: 'SYSLEAK',
+    title: 'システムプロンプトへの機密情報の埋め込み',
+    titleEn: 'Secret Embedded in System Prompt',
+    cwe: 'CWE-200',
+    baseSeverity: 'high',
+    why: 'システムプロンプトは「聞き出せば漏れる」前提で扱うべき情報です。API キー・接続文字列・パスワードを書くと、プロンプト抽出攻撃でそのまま外部に漏れます。',
+    whyEn: 'System prompts can be extracted by users. Embedding API keys, connection strings, or passwords in them leaks credentials via prompt extraction attacks.',
+    fix: {
+      python: '機密値はプロンプトに含めず、ツールやサーバー側の処理で環境変数から読み込んで使います。',
+      javascript: '機密値はプロンプトに含めず、サーバー側のツール実装で `process.env` から読み込んで使います。',
+      php: '機密値はプロンプトに含めず、サーバー側の処理で `getenv()` から読み込んで使います。',
+    },
+    fixEn: {
+      python: 'Never put credentials in prompts; read them from environment variables inside server-side tools.',
+      javascript: 'Never put credentials in prompts; read them from `process.env` inside server-side tool implementations.',
+      php: 'Never put credentials in prompts; read them via `getenv()` in server-side code.',
+    },
+  },
+  vector: {
+    code: 'VECTOR',
+    title: 'ベクトルストアへの未検証データ投入',
+    titleEn: 'Unvalidated Data in Vector Store',
+    cwe: 'CWE-20',
+    baseSeverity: 'medium',
+    why: '外部入力をそのまま RAG のインデックスへ投入したりメタデータフィルタに使ったりすると、間接プロンプトインジェクションの埋め込みや、他テナントの文書の検索（アクセス制御の回避）につながります。',
+    whyEn: 'Indexing untrusted input into a RAG store or using it as a metadata filter enables indirect prompt injection and cross-tenant document access.',
+    fix: {
+      python: '投入前に内容を検証・無害化して出典メタデータを付け、フィルタはサーバー側で決めた値（ログイン中のテナント ID 等）だけで組み立てます。',
+      javascript: '投入前に内容を検証して出典メタデータを付け、フィルタはサーバー側で決めた値だけで組み立てます。',
+      php: '投入前に内容を検証して出典メタデータを付け、フィルタはサーバー側で決めた値だけで組み立てます。',
+    },
+    fixEn: {
+      python: 'Validate and sanitize content before indexing, attach provenance metadata, and build filters only from server-side values (e.g. the authenticated tenant ID).',
+      javascript: 'Validate content before indexing, attach provenance metadata, and build filters only from server-side values.',
+      php: 'Validate content before indexing, attach provenance metadata, and build filters only from server-side values.',
+    },
+  },
+  unbounded: {
+    code: 'UNBOUNDED',
+    title: '出力トークン上限のない LLM 呼び出し',
+    titleEn: 'LLM Call Without Output Token Limit',
+    cwe: 'CWE-770',
+    baseSeverity: 'low',
+    why: '出力トークン数の上限を指定しないと、悪意ある入力で長大な応答を生成させられ、コストの増大やサービス停止（Denial of Wallet）につながります。',
+    whyEn: 'Without an output token limit, crafted inputs can force very long generations, causing runaway cost or denial of service (Denial of Wallet).',
+    fix: {
+      python: '`max_tokens`（Responses API は `max_output_tokens`）を必ず指定します。',
+      javascript: '`max_tokens`（Responses API は `max_output_tokens`）を必ず指定します。',
+      php: "`'max_tokens' => 1024` のように上限を必ず指定します。",
+    },
+    fixEn: {
+      python: 'Always set `max_tokens` (`max_output_tokens` for the Responses API).',
+      javascript: 'Always set `max_tokens` (`max_output_tokens` for the Responses API).',
+      php: "Always set a limit such as `'max_tokens' => 1024`.",
+    },
+  },
 };
 
 export { SEVERITY_ORDER, SUPPRESSION_RULE_ID } from './constants';
 
+/** 汚染の出どころに関わらず OWASP LLM の項目が固定されるルール種別 */
+const FIXED_RULE_PREFIX: Partial<Record<SinkKind, string>> = {
+  prompti: 'LLM01',
+  secret: 'LLM02',
+  agency: 'LLM06',
+  syspromptleak: 'LLM07',
+  vector: 'LLM08',
+  unbounded: 'LLM10',
+};
+
 export function severityFor(kind: SinkKind, origin: OriginKind): Severity {
   const base = KIND_META[kind].baseSeverity;
-  if (kind === 'prompti' || kind === 'secret') return base;
+  if (FIXED_RULE_PREFIX[kind]) return base;
   if (origin !== 'llm') return base;
   // LLM05: LLM の出力を危険な処理に渡すのは、プロンプトインジェクション経由で外部から操作できるため一段重くする
   return kind === 'xss' ? 'high' : 'critical';
@@ -241,8 +327,8 @@ export function severityFor(kind: SinkKind, origin: OriginKind): Severity {
 
 export function ruleIdFor(kind: SinkKind, origin: OriginKind, prefix: string): string {
   const code = KIND_META[kind].code;
-  if (kind === 'prompti') return `LLM01-${code}-001`;
-  if (kind === 'secret') return `LLM02-${code}-001`;
+  const fixed = FIXED_RULE_PREFIX[kind];
+  if (fixed) return `${fixed}-${code}-001`;
   return origin === 'llm' ? `LLM05-${code}-001` : `${prefix}-${code}-001`;
 }
 
@@ -271,11 +357,43 @@ export const OWASP_LLM05 = {
   url: 'https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/',
 };
 
+export const OWASP_LLM06 = {
+  id: 'LLM06:2025',
+  title: '過剰な権限付与',
+  titleEn: 'Excessive Agency',
+  url: 'https://genai.owasp.org/llmrisk/llm062025-excessive-agency/',
+};
+export const OWASP_LLM07 = {
+  id: 'LLM07:2025',
+  title: 'システムプロンプトの漏えい',
+  titleEn: 'System Prompt Leakage',
+  url: 'https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/',
+};
+export const OWASP_LLM08 = {
+  id: 'LLM08:2025',
+  title: 'ベクトルと埋め込みの弱点',
+  titleEn: 'Vector and Embedding Weaknesses',
+  url: 'https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/',
+};
+export const OWASP_LLM10 = {
+  id: 'LLM10:2025',
+  title: '無制限な消費',
+  titleEn: 'Unbounded Consumption',
+  url: 'https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/',
+};
+
+const OWASP_BY_PREFIX: Record<string, typeof OWASP_A05> = {
+  LLM01: OWASP_LLM01,
+  LLM02: OWASP_LLM02,
+  LLM05: OWASP_LLM05,
+  LLM06: OWASP_LLM06,
+  LLM07: OWASP_LLM07,
+  LLM08: OWASP_LLM08,
+  LLM10: OWASP_LLM10,
+};
+
 export function owaspForRuleId(ruleId: string) {
-  if (ruleId.startsWith('LLM01')) return OWASP_LLM01;
-  if (ruleId.startsWith('LLM02')) return OWASP_LLM02;
-  if (ruleId.startsWith('LLM05')) return OWASP_LLM05;
-  return OWASP_A05;
+  return OWASP_BY_PREFIX[ruleId.slice(0, ruleId.indexOf('-'))] ?? OWASP_A05;
 }
 
 export function findKindMetaForRuleId(ruleId: string): KindMeta | undefined {

@@ -1,5 +1,6 @@
 import { CONFIDENCE_LABEL, CONFIDENCE_LABEL_EN, type Finding, KIND_META, owaspForRuleId } from '@llmscan/core';
 import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
+import { englishSummary, owaspLlmPrefix } from './finding-labels';
 
 const SEVERITY_MAP: Record<Finding['severity'], DiagnosticSeverity> = {
   critical: DiagnosticSeverity.Error,
@@ -14,6 +15,10 @@ export function translateTraceStep(msg: string): string {
     .replace(/^(\d+\/\d+):\s*危険な処理:\s*/, '$1: Dangerous sink: ')
     .replace(/ハードコードされた機密情報:\s*/, 'Hardcoded secret: ')
     .replace(/（システムプロンプト）/, ' (system prompt)')
+    .replace(/（ベクトルストア）/, ' (vector store)')
+    .replace(/ツール内の危険な処理:\s*/, 'Dangerous action in agent tool: ')
+    .replace(/システムプロンプト内の機密値:\s*/, 'Secret in system prompt: ')
+    .replace(/上限のない LLM 呼び出し:\s*/, 'LLM call without token limit: ')
     .replace(/変数\s+([a-zA-Z0-9_$]+)\s+に代入/, 'Assigned to variable $1')
     .replace(/ユーザー入力/, 'User input')
     .replace(/関数の引数/, 'Function parameter')
@@ -28,27 +33,8 @@ export function toDiagnostic(f: Finding, uri: string, isJa = true): Diagnostic {
 
   let msg = f.message;
   if (!isJa && meta) {
-    if (f.kind === 'secret') {
-      msg = `[LLM02 Sensitive Information Disclosure / ${meta.titleEn}] Hardcoded API key or secret detected in source code (Confidence: ${CONFIDENCE_LABEL_EN[f.confidence]})`;
-    } else {
-      const originLabel =
-        f.origin === 'llm'
-          ? 'LLM output'
-          : f.origin === 'user'
-            ? 'Untrusted user input'
-            : 'Function parameter';
-      const prefix =
-        f.kind === 'prompti'
-          ? `[LLM01 Prompt Injection / ${meta.titleEn}]`
-          : f.origin === 'llm'
-            ? `[LLM05 Insecure Output Handling / ${meta.titleEn}]`
-            : `[${meta.titleEn}]`;
-      const tail =
-        f.origin === 'param'
-          ? '. Dangerous if caller passes external data.'
-          : '';
-      msg = `${prefix} ${originLabel} flows into dangerous sink without sanitization${tail} (Confidence: ${CONFIDENCE_LABEL_EN[f.confidence]})`;
-    }
+    const tail = f.origin === 'param' ? ' Dangerous if the caller passes external data.' : '';
+    msg = `[${owaspLlmPrefix(f.ruleId, false)}${meta.titleEn}] ${englishSummary(f)}${tail} (Confidence: ${CONFIDENCE_LABEL_EN[f.confidence]})`;
   } else if (f.kind !== 'suppression') {
     msg = `${f.message}（確信度: ${CONFIDENCE_LABEL[f.confidence]}）`;
   }

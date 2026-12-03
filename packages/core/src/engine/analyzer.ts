@@ -1,5 +1,11 @@
 import type { Node } from 'web-tree-sitter';
-import { type CallInfo, type FileContext, type LanguageSpec, matchesCustom } from '../languages/spec';
+import {
+  type CallInfo,
+  type FileContext,
+  type LanguageSpec,
+  type SinkMatch,
+  matchesCustom,
+} from '../languages/spec';
 import { KIND_META } from '../rules';
 import { AMBIGUOUS_SUMMARY_NAMES, CLEAN_UNARY_OPERATORS } from '../constants';
 import type { Finding, LanguageId, OriginKind } from '../types';
@@ -16,7 +22,19 @@ import {
   short,
   step,
 } from './ast-utils';
-import { detectHardcodedSecret, extractSystemPromptTargets } from './llm-detectors';
+import {
+  hasApprovalStep,
+  isDangerousToolAction,
+  isToolDecorated,
+  isToolDefinitionCall,
+} from './agency-detector';
+import { lacksOutputTokenLimit } from './consumption-detector';
+import {
+  containsSystemPromptSecret,
+  detectHardcodedSecret,
+  extractSystemPromptTargets,
+} from './llm-detectors';
+import { extractVectorStoreTargets } from './vector-detector';
 import { Scope } from './scope';
 import { type SinkOverrides, SinkReporter } from './sink-reporter';
 import { type FunctionSinkTarget, type SharedState, type Summary } from './summary';
@@ -47,6 +65,8 @@ export class Analyzer {
   private scope = new Scope('<module>');
   private currentFn: Node | null = null;
   private readonly returns: T[] = [];
+  /** 承認ステップのないエージェントツール本体の解析中の深さ（OWASP LLM06） */
+  private unapprovedToolDepth = 0;
 
   constructor(
     private readonly input: AnalyzeInput,
@@ -317,7 +337,8 @@ export class Analyzer {
         /\.(get|post|put|delete|patch|route|api_route|websocket|head|options)\s*\(/.test(d.text),
     );
     if (def && def.type === 'function_definition') {
-      this.analyzeFunction(def, isRoute);
+      const tool = isToolDecorated(node) && !hasApprovalStep(node);
+      this.withToolScope(tool, () => this.analyzeFunction(def, isRoute));
       this.memo.set(def.id, null);
       return null;
     }
@@ -458,17 +479,18 @@ export class Analyzer {
       return null;
     }
 
-    const argTaints = call.args.map((a) => this.ev(a));
-    const kwTaints = [...call.kwargs.values()].map((a) => this.ev(a));
+    const tool = isToolDefinitionCall(call) && !hasApprovalStep(node);
+    const { argTaints, kwTaints } = this.withToolScope(tool, () => ({
+      argTaints: call.args.map((a) => this.ev(a)),
+      kwTaints: [...call.kwargs.values()].map((a) => this.ev(a)),
+    }));
     const allArgs = [...argTaints, ...kwTaints].reduce<T>((acc, t) => union(acc, t), null);
 
     const sink = this.spec.sinkForCall(call, this.input.ctx);
     if (sink) {
       for (const arg of sink.args) this.checkSink(sink.kind, arg, node, call.path);
     }
-    for (const sysTarget of extractSystemPromptTargets(call, this.spec, this.input.ctx)) {
-      this.checkSink('prompti', sysTarget, node, `${call.path}（システムプロンプト）`);
-    }
+    this.checkLlmRisks(call, sink);
     for (const rule of this.input.ctx.customSinks ?? []) {
       if (matchesCustom(call.path, [rule.pattern])) {
         const targetArgs =
@@ -551,6 +573,57 @@ export class Analyzer {
       { ...combined, uncertain: true },
       step(node, `${call.path}(...) を経由（無害化の有無は不明）`),
     );
+  }
+
+  /** OWASP LLM Top 10 固有の検査（LLM01 / LLM06 / LLM07 / LLM08 / LLM10） */
+  private checkLlmRisks(call: CallInfo, sink: SinkMatch | null): void {
+    const node = call.node;
+    const fn = this.scope.functionName;
+    for (const sysTarget of extractSystemPromptTargets(call, this.spec, this.input.ctx)) {
+      this.checkSink('prompti', sysTarget, node, `${call.path}（システムプロンプト）`);
+      if (containsSystemPromptSecret(sysTarget)) {
+        this.reporter.reportStatic(
+          'syspromptleak',
+          sysTarget,
+          `${call.path} のシステムプロンプトに接続文字列・パスワード等の機密値が含まれています`,
+          `システムプロンプト内の機密値: ${call.path}`,
+          fn,
+        );
+      }
+    }
+    if (this.unapprovedToolDepth > 0 && isDangerousToolAction(call, sink)) {
+      this.reporter.reportStatic(
+        'agency',
+        node,
+        `エージェントのツールが承認ステップなしに ${call.path} を実行します`,
+        `ツール内の危険な処理: ${call.path}`,
+        fn,
+      );
+    }
+    for (const target of extractVectorStoreTargets(call)) {
+      this.checkSink('vector', target, node, `${call.path}（ベクトルストア）`);
+    }
+    if (this.spec.sourceForCall(call, this.input.ctx)?.kind === 'llm' && lacksOutputTokenLimit(call)) {
+      this.reporter.reportStatic(
+        'unbounded',
+        node,
+        `${call.path} に出力トークン上限（max_tokens 等）が指定されていません`,
+        `上限のない LLM 呼び出し: ${call.path}`,
+        fn,
+        'medium',
+      );
+    }
+  }
+
+  /** 承認ステップのないツール本体を解析している間だけ深さを上げる */
+  private withToolScope<R>(active: boolean, fn: () => R): R {
+    if (!active) return fn();
+    this.unapprovedToolDepth++;
+    try {
+      return fn();
+    } finally {
+      this.unapprovedToolDepth--;
+    }
   }
 
   // ---------------------------------------------------------------- 関数

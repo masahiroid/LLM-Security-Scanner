@@ -14,7 +14,7 @@ function expectations(text: string): string[] {
   return out.sort();
 }
 
-describe.each(['app.py', 'server.ts', 'index.php', 'llm-clients.ts'])('フィクスチャ %s', (name) => {
+describe.each(['app.py', 'server.ts', 'index.php', 'llm-clients.ts', 'owasp-llm.py', 'owasp-llm.ts'])('フィクスチャ %s', (name) => {
   it('期待した行に期待したルールの指摘が出て、それ以外には出ない（確信度 medium 以上）', async () => {
     const file = path.join(FIXTURES, name);
     const text = fs.readFileSync(file, 'utf8');

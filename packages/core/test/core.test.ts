@@ -132,6 +132,48 @@ describe('SARIF', () => {
     expect(result.codeFlows[0].threadFlows[0].locations).toHaveLength(3);
     expect(result.partialFingerprints.llmscanFingerprint).toBe(findings[0].fingerprint);
   });
+
+  it('OWASP LLM 系ルールには対応する LLM Top 10 (2025) のタグを付ける', async () => {
+    const src = [
+      'from openai import OpenAI',
+      'client = OpenAI()',
+      'key = "sk-proj-abcdefghijklmnopqrstuvwxyz0123"',
+      'def f(q):',
+      '    client.chat.completions.create(model="m", messages=[{"role": "user", "content": q}])',
+    ].join('\n');
+    const findings = await scanSource(src, '/abs/app/b.py');
+    const sarif = toSarif(findings.map((finding) => ({ finding, relativePath: 'app/b.py' })), '0.1.0') as any;
+    const tagsOf = (id: string) =>
+      sarif.runs[0].tool.driver.rules.find((r: { id: string }) => r.id === id)?.properties.tags;
+    expect(tagsOf('LLM02-SECRET-001')).toContain('LLM02:2025');
+    expect(tagsOf('LLM10-UNBOUNDED-001')).toContain('LLM10:2025');
+  });
+});
+
+describe('OWASP LLM07 / LLM08（PHP・誤検知の抑制）', () => {
+  it('PHP でもシステムプロンプト内の接続文字列を LLM07 として報告する', async () => {
+    const src = [
+      '<?php',
+      '$client->chat()->create([',
+      "  'model' => 'gpt-4o',",
+      "  'max_tokens' => 100,",
+      "  'messages' => [['role' => 'system', 'content' => 'use mysql://root:hunter22@10.0.0.5/app']],",
+      ']);',
+    ].join('\n');
+    const ids = (await scanSource(src, '/abs/a.php')).map((f) => f.ruleId);
+    expect(ids).toContain('LLM07-SYSLEAK-001');
+  });
+
+  it('ベクトルストアらしくないレシーバの upsert は報告しない', async () => {
+    const src = [
+      'from flask import request',
+      'def save():',
+      '    db.upsert(request.form["x"])',
+      '    vector_store.upsert(request.form["x"])',
+    ].join('\n');
+    const ids = (await scanSource(src, '/abs/c.py')).map((f) => `${f.range.start.line + 1}:${f.ruleId}`);
+    expect(ids).toEqual(['4:LLM08-VECTOR-001']);
+  });
 });
 
 describe('対象外', () => {
