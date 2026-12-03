@@ -6,7 +6,7 @@ import type { Confidence, OriginKind, Severity, TriageProvider } from './types';
  */
 
 /** スキャナーのパッケージバージョン */
-export const LLMSCAN_VERSION = '2.2.0';
+export const LLMSCAN_VERSION = '2.2.1';
 
 /** トレース経路に記録する最大ステップ数 */
 export const MAX_TRACE_STEPS = 12;

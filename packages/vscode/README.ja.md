@@ -37,6 +37,8 @@ AI の判定・修正は誤りやコード中の指示による影響を含む�
   OpenAI、Anthropic、Gemini、Ollama、LangChain、LlamaIndex、Vercel AI SDK 等の応答に加え、AI エージェントのツール呼び出し引数（`tool_call.function.arguments`, `tool_input`）や **Model Context Protocol (MCP)** のツール引数（`request.params.arguments`）を SQL・eval・シェル・innerHTML に渡している危険な箇所を特定。
 - **OWASP LLM Top 10 (2025) の対応拡大 — v2.2.0**:
   LLM06 過剰な権限付与（`needsApproval`・`interrupt()` 等の承認なしにシェル・コード実行・ファイル書き込みを行うエージェントツール）、LLM07 システムプロンプト漏えい（接続文字列・パスワードの埋め込み）、LLM08 ベクトル/埋め込みの弱点（外部入力のベクトルストア投入・RAG メタデータフィルタへの使用）、LLM10 無制限な消費（`max_tokens` のない LLM API 呼び出し）を新たに検出。
+- **依存パッケージの脆弱性ゼロ — v2.2.1**:
+  ビルド・テスト用ツール（vitest 5、@vscode/vsce 4、esbuild 0.28）を更新し、`npm audit` の既知の脆弱性を 0 件にしました。
 - **クロスファイル（複数ファイル間）汚染追跡 (`ProjectIndex`)**:
   ワークスペース内の各ファイルで定義された関数の要約（汚染源・無害化関数・危険なシンクラッパー）を自動インデックス化し、別ファイルのヘルパー関数をまたぐ `Source -> Cross-File Helper -> Sink` の経路を追跡。
 - **サイドバー・データフローグラフ & アクティビティバー連携**:
