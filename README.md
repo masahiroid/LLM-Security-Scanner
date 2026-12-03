@@ -35,6 +35,8 @@ AI output can be incorrect or manipulated by source comments. Findings and basel
   Traces data flow from LLM model outputs (OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, Vercel AI SDK) as well as AI agent tool calls (`tool_call.function.arguments`, `tool_input`) and **Model Context Protocol (MCP)** tool handlers (`request.params.arguments`) directly to dangerous sinks (such as dynamic execution, database queries, and raw HTML rendering).
 - **OWASP LLM Top 10 (2025) coverage — v2.2.0**:
   Adds LLM06 Excessive Agency (agent tools that run shell / code / file writes without `needsApproval`, `interrupt()` or a confirmation step), LLM07 System Prompt Leakage (connection strings or passwords in system prompts), LLM08 Vector & Embedding Weaknesses (untrusted input indexed into vector stores or used as RAG metadata filters), and LLM10 Unbounded Consumption (direct LLM API calls without `max_tokens`).
+- **Dependency security — v2.2.1**:
+  Build and test toolchain updated (vitest 5, @vscode/vsce 4, esbuild 0.28) so `npm audit` reports 0 known vulnerabilities.
 - **Intelligent Taint & Sanitizer Algebra**:
   Recognizes safe validation barriers including **Zod** schema parsing, **Yup**, **Pydantic** validation, cryptographic hash digests (`hashlib`, `crypto.createHash`, `bin2hex`), and type coercions (`+x`, `Number()`, `int()`, `filter_var`).
 - **Custom Rule Definitions (`.llmscan.yml`)**:
