@@ -12,7 +12,11 @@ export type SinkKind =
   | 'ssrf'
   | 'pathtrav'
   | 'prompti'
-  | 'secret';
+  | 'secret'
+  | 'agency'
+  | 'syspromptleak'
+  | 'vector'
+  | 'unbounded';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 export type Confidence = 'high' | 'medium' | 'low';

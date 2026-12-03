@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import { KIND_META, ruleIdFor, severityFor } from '../rules';
-import type { Finding, LanguageId, Severity, SinkKind } from '../types';
+import type { Confidence, Finding, LanguageId, Severity, SinkKind } from '../types';
 import { rangeOf, step } from './ast-utils';
 import { confidenceOf } from './confidence';
 import type { Taint } from './taint';
@@ -54,7 +54,9 @@ export class SinkReporter {
     const prefix =
       kind === 'prompti'
         ? `[LLM01 プロンプトインジェクション / ${meta.title}]`
-        : t.origin === 'llm'
+        : kind === 'vector'
+          ? `[LLM08 ベクトル・埋め込みの弱点 / ${meta.title}]`
+          : t.origin === 'llm'
           ? `[LLM05 不適切な出力処理 / ${meta.title}]`
           : `[${meta.title}]`;
     const tail =
@@ -83,7 +85,26 @@ export class SinkReporter {
    * ハードコードされた API キー・シークレット（OWASP LLM02）を報告する
    */
   reportSecret(node: Node, maskedKey: string, currentFunctionName: string): void {
-    const kind: SinkKind = 'secret';
+    this.reportStatic(
+      'secret',
+      node,
+      `ソースコード内に API キー（${maskedKey}）が直接記述されています`,
+      `ハードコードされた機密情報: ${maskedKey}`,
+      currentFunctionName,
+    );
+  }
+
+  /**
+   * 汚染の追跡を伴わない構文パターンの指摘（LLM02 / LLM06 / LLM07 / LLM10）を報告する
+   */
+  reportStatic(
+    kind: StaticKind,
+    node: Node,
+    detail: string,
+    traceLabel: string,
+    currentFunctionName: string,
+    confidence: Confidence = 'high',
+  ): void {
     const ruleId = ruleIdFor(kind, 'user', this.target.rulePrefix);
     const dedupeKey = `${ruleId}:${node.startIndex}:${node.endIndex}`;
     if (this.reported.has(dedupeKey)) return;
@@ -94,15 +115,23 @@ export class SinkReporter {
       ruleId,
       kind,
       severity: meta.baseSeverity,
-      confidence: 'high',
-      origin: 'user',
-      message: `[LLM02 機密情報の漏洩 / ${meta.title}] ソースコード内に API キー（${maskedKey}）が直接記述されています`,
+      confidence,
+      origin: 'none',
+      message: `[${STATIC_PREFIX[kind]} / ${meta.title}] ${detail}`,
       file: this.target.file,
       language: this.target.language,
       range: rangeOf(node),
-      trace: [step(node, `ハードコードされた機密情報: ${maskedKey}`)],
+      trace: [step(node, traceLabel)],
       functionName: currentFunctionName,
     });
   }
 }
 
+/** 汚染の追跡を伴わない指摘の種類と、メッセージ先頭の OWASP 表記 */
+export type StaticKind = 'secret' | 'agency' | 'syspromptleak' | 'unbounded';
+const STATIC_PREFIX: Record<StaticKind, string> = {
+  secret: 'LLM02 機密情報の漏洩',
+  agency: 'LLM06 過剰な権限付与',
+  syspromptleak: 'LLM07 システムプロンプトの漏えい',
+  unbounded: 'LLM10 無制限な消費',
+};

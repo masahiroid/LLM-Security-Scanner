@@ -73,6 +73,7 @@ async def items(q: str, limit: int = 10, db=Depends(lambda: None)):
 def ask_and_run(question: str):
     resp = client.chat.completions.create(
         model="gpt-4o",
+        max_tokens=512,
         messages=[{"role": "user", "content": question}],
     )
     code = resp.choices[0].message.content
