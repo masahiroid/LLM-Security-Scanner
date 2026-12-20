@@ -37,6 +37,8 @@ AI の判定・修正は誤りやコード中の指示による影響を含む�
   OpenAI、Anthropic、Gemini、Ollama、LangChain、LlamaIndex、Vercel AI SDK 等の応答に加え、AI エージェントのツール呼び出し引数（`tool_call.function.arguments`, `tool_input`）や **Model Context Protocol (MCP)** のツール引数（`request.params.arguments`）を SQL・eval・シェル・innerHTML に渡している危険な箇所を特定。
 - **OWASP LLM Top 10 (2025) の対応拡大 — v2.2.0**:
   LLM06 過剰な権限付与（`needsApproval`・`interrupt()` 等の承認なしにシェル・コード実行・ファイル書き込みを行うエージェントツール）、LLM07 システムプロンプト漏えい（接続文字列・パスワードの埋め込み）、LLM08 ベクトル/埋め込みの弱点（外部入力のベクトルストア投入・RAG メタデータフィルタへの使用）、LLM10 無制限な消費（`max_tokens` のない LLM API 呼び出し）を新たに検出。
+- **LLM07 / LLM10 の検出強化 — v2.3.0**:
+  LLM07 は文字列定数で定義したシステムプロンプト（`SYSTEM_PROMPT = "..."`）も追跡し、定義箇所で機密値を報告します。LLM10 は試行回数の上限がない再試行ループ（カウンタ比較のない `while True` / `while (true)` / `for (;;)`）内の LLM 呼び出しも検出します。VS Code の AI トリアージは CLI と同じ core の入力構築処理を使うようになりました。
 - **依存パッケージの脆弱性ゼロ — v2.2.1**:
   ビルド・テスト用ツール（vitest 5、@vscode/vsce 4、esbuild 0.28）を更新し、`npm audit` の既知の脆弱性を 0 件にしました。
 - **クロスファイル（複数ファイル間）汚染追跡 (`ProjectIndex`)**:
@@ -122,9 +124,9 @@ sinks:                       # 自作の危険な処理・シンク関数
 | `LLM02-SECRET-001` | **OWASP LLM02** ハードコードされた API キー・機密情報 | High |
 | `LLM05-*-001` | **OWASP LLM05** 不適切な出力処理 | Critical / High |
 | `LLM06-AGENCY-001` | **OWASP LLM06** 過剰な権限付与（承認なしの危険なツール処理、v2.2.0） | High |
-| `LLM07-SYSLEAK-001` | **OWASP LLM07** システムプロンプトへの機密情報の埋め込み（v2.2.0） | High |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** システムプロンプトへの機密情報の埋め込み（定数経由を含む、v2.2.0 / v2.3.0） | High |
 | `LLM08-VECTOR-001` | **OWASP LLM08** ベクトルストアへの未検証データ投入（v2.2.0） | Medium |
-| `LLM10-UNBOUNDED-001` | **OWASP LLM10** 出力トークン上限のない LLM 呼び出し（v2.2.0） | Low |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** 出力トークン上限のない / 上限なし再試行ループ内の LLM 呼び出し（v2.2.0 / v2.3.0） | Low |
 | `LLMSCAN-SUPPRESS-001` | 理由のない抑制コメント | Low |
 
 ---
