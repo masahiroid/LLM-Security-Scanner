@@ -41,7 +41,7 @@ export { getLanguageFamily, type Family } from './languages/spec';
 export * from './constants';
 
 export { triageContextBounds } from './triage-context';
-export { triageInputForFinding } from './triage-input';
+export { buildTriageInput, triageInputForFinding, type TriageFindingFields } from './triage-input';
 export { triageCacheKey, readTriageCache, writeTriageCache, type TriageCache, type CachedTriage } from './triage-cache';
 export {
   planBatchTriage,

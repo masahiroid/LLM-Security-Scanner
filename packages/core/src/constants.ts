@@ -6,7 +6,7 @@ import type { Confidence, OriginKind, Severity, TriageProvider } from './types';
  */
 
 /** スキャナーのパッケージバージョン */
-export const LLMSCAN_VERSION = '2.2.1';
+export const LLMSCAN_VERSION = '2.3.0';
 
 /** トレース経路に記録する最大ステップ数 */
 export const MAX_TRACE_STEPS = 12;
@@ -201,6 +201,27 @@ export const UNBOUNDED_LLM_CALL_REGEX =
 /** 出力トークン上限の指定キー */
 export const MAX_TOKENS_KEY_REGEX =
   /^['"`]?(max_tokens|max_completion_tokens|max_output_tokens|maxTokens|maxOutputTokens|max_new_tokens|generation_config|generationConfig|config)['"`]?$/;
+
+/** 無限ループになり得るループ文の AST ノード種別 */
+export const LOOP_STATEMENT_TYPES: ReadonlySet<string> = new Set(['while_statement', 'do_statement', 'for_statement']);
+/** 常に真となるループ条件（`while True:` / `while (true)` / `while (1)`） */
+export const INFINITE_LOOP_CONDITION_REGEX = /^\(?\s*(true|1)\s*\)?$/i;
+/** 条件を省略した for 文（`for (;;)`） */
+export const INFINITE_FOR_HEADER_REGEX = /^for\s*\([^;]*;\s*;/;
+/** 試行回数カウンタとの比較とみなす演算子 */
+export const LOOP_BOUND_COMPARISON_OPERATORS: ReadonlySet<string> = new Set(['<', '<=', '>', '>=', '==', '===', '!=', '!==']);
+/** カウンタの増減とみなす複合代入演算子 */
+export const LOOP_COUNTER_UPDATE_OPERATORS: ReadonlySet<string> = new Set(['+=', '-=']);
+
+// --- OWASP LLM07: 定数経由のシステムプロンプト ---
+/** 変数に代入された文字列リテラルとして追跡する AST ノード種別 */
+export const STRING_LITERAL_TYPES: ReadonlySet<string> = new Set([
+  'string',
+  'concatenated_string',
+  'template_string',
+  'encapsed_string',
+  'heredoc',
+]);
 
 /** クロスファイル関数要約でレシーバ付き呼び出し（obj.method）から除外する汎用メソッド名 */
 export const AMBIGUOUS_SUMMARY_NAMES = new Set([

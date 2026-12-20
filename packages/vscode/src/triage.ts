@@ -1,12 +1,12 @@
 import { registerTriageConfiguration } from './triage-config';
 import * as vscode from 'vscode';
 import {
-  initParsers, triageContextBounds, buildTriagePrompt, triageFindingWithLlm, maskTriageSecrets,
+  initParsers, buildTriageInput, buildTriagePrompt, triageFindingWithLlm, maskTriageSecrets,
   languageForFile,
   TRIAGE_REDACTED, type TriageConfig,
 } from '@llmscan/core';
 import type { FindingsTreeItem } from './tree';
-import { getDiagnosticRuleCode } from './report';
+import { triageFieldsForDiagnostic } from './triage-fields';
 import { COMMAND_CONFIGURE_TRIAGE, COMMAND_TRIAGE_FINDING, TRIAGE_CONFIG_KEY, TRIAGE_SECRET_PREFIX } from './server/constants';
 
 export function registerTriage(context: vscode.ExtensionContext): void {
@@ -32,12 +32,7 @@ export function registerTriage(context: vscode.ExtensionContext): void {
       const diagnostic = item.diagnostic;
       if (!vscode.languages.getDiagnostics(item.uri).includes(diagnostic)) throw new Error(t('指摘が更新されています。再スキャンしてください。', 'Finding is stale. Rescan and try again.'));
       await initParsers({ wasmDir: context.asAbsolutePath('dist/wasm') });
-      const input = {
-        ruleId: getDiagnosticRuleCode(diagnostic), severity: vscode.DiagnosticSeverity[diagnostic.severity], message: diagnostic.message,
-        ...await triageContextBounds(snapshot, language, diagnostic.range.start.line, diagnostic.range.start.character),
-        filePath: '', language, startLine: diagnostic.range.start.line + 1, endLine: diagnostic.range.end.line + 1,
-        trace: (diagnostic.relatedInformation ?? []).map(info => info.message), sourceText: snapshot, isJa: ja,
-      };
+      const input = await buildTriageInput(triageFieldsForDiagnostic(diagnostic, language), snapshot, ja);
       const prompt = buildTriagePrompt(input);
       const payloadPreview = await vscode.workspace.openTextDocument({ content: `${config.provider} / ${config.model}\n${config.endpoint}\n\n${prompt.systemPrompt}\n\n${prompt.userPrompt}`, language: 'plaintext' });
       await vscode.window.showTextDocument(payloadPreview, { preview: true });

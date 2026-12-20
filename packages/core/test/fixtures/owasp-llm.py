@@ -104,3 +104,62 @@ def search_safe():
     q = request.args.get("q")
     # 安全：フィルタはサーバー側の固定値
     return str(vectorstore.similarity_search(q, filter={"tenant": "acme"}))
+
+
+LEAKY_SYSTEM_PROMPT = "社内 API は api_key=internal-admin-7731 で呼び出す"  # expect: LLM07-SYSLEAK-001
+SAFE_SYSTEM_PROMPT = "あなたは丁寧なアシスタントです"
+
+
+def leaky_constant_prompt(question: str) -> str:
+    resp = client.chat.completions.create(
+        model="gpt-4o",
+        max_tokens=256,
+        messages=[
+            {"role": "system", "content": LEAKY_SYSTEM_PROMPT},
+            {"role": "user", "content": question},
+        ],
+    )
+    return resp.choices[0].message.content
+
+
+def safe_constant_prompt(question: str) -> str:
+    # 安全：定数のシステムプロンプトに機密値がない
+    resp = client.chat.completions.create(
+        model="gpt-4o",
+        max_tokens=256,
+        messages=[
+            {"role": "system", "content": SAFE_SYSTEM_PROMPT},
+            {"role": "user", "content": question},
+        ],
+    )
+    return resp.choices[0].message.content
+
+
+def retry_forever(question: str) -> str:
+    while True:
+        try:
+            resp = client.chat.completions.create(  # expect: LLM10-UNBOUNDED-001
+                model="gpt-4o",
+                max_tokens=256,
+                messages=[{"role": "user", "content": question}],
+            )
+            return resp.choices[0].message.content
+        except Exception:
+            continue
+
+
+def retry_bounded(question: str) -> str:
+    # 安全：試行回数に上限がある
+    attempts = 0
+    while True:
+        attempts += 1
+        try:
+            resp = client.chat.completions.create(
+                model="gpt-4o",
+                max_tokens=256,
+                messages=[{"role": "user", "content": question}],
+            )
+            return resp.choices[0].message.content
+        except Exception:
+            if attempts >= 3:
+                raise
