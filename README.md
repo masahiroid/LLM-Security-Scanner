@@ -7,6 +7,8 @@
 
 English | [日本語 (Japanese)](README.ja.md)
 
+Provided by [AntenneFrance](https://app.antennefrance.com/security). See our other security tools on the [AntenneFrance Security page](https://app.antennefrance.com/security).
+
 **Local Static Application Security Testing (SAST) for AI & Web Applications**
 
 LLMScan is a high-performance local static security scanner and VS Code extension for **Python**, **TypeScript**, **JavaScript**, and **PHP**. It detects both traditional injection vulnerabilities (**OWASP Top 10**) and LLM-specific application threats (**OWASP LLM Top 10 - LLM05: Insecure Output Handling**).
