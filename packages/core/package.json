@@ -16,6 +16,6 @@
     "yaml": "^2.6.0"
   },
   "devDependencies": {
-    "@types/picomatch": "^3.0.1"
+    "@types/picomatch": "^4.0.3"
   }
 }
