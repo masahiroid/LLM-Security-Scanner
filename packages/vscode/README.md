@@ -35,6 +35,8 @@ AI output can be incorrect or manipulated by source comments. Findings and basel
   Tracks responses from OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, and Vercel AI SDK, as well as AI Agent tool calls (`tool_call.function.arguments`, `tool_input`) and **Model Context Protocol (MCP)** tool handlers (`request.params.arguments`) directly to dangerous sinks (`innerHTML`, `sqlite3.execute`, `subprocess.run`, `eval`).
 - **OWASP LLM Top 10 (2025) coverage — v2.2.0**:
   Adds LLM06 Excessive Agency (agent tools that run shell / code / file writes without `needsApproval`, `interrupt()` or a confirmation step), LLM07 System Prompt Leakage (connection strings or passwords in system prompts), LLM08 Vector & Embedding Weaknesses (untrusted input indexed into vector stores or used as RAG metadata filters), and LLM10 Unbounded Consumption (direct LLM API calls without `max_tokens`).
+- **Deeper LLM07 / LLM10 checks — v2.3.0**:
+  LLM07 now follows system prompts defined as string constants (`SYSTEM_PROMPT = "..."`) and reports the secret at its definition. LLM10 also flags LLM calls inside retry loops with no attempt limit (`while True` / `while (true)` / `for (;;)` without a counter check). VS Code AI triage now builds its request through the same core logic as the CLI.
 - **Dependency security — v2.2.1**:
   Build and test toolchain updated (vitest 5, @vscode/vsce 4, esbuild 0.28) so `npm audit` reports 0 known vulnerabilities.
 - **Cross-File Taint Analysis (`ProjectIndex`)**:
@@ -120,9 +122,9 @@ sinks:                       # Custom dangerous sink functions
 | `LLM02-SECRET-001` | **OWASP LLM02** Hardcoded API Key / Secret | High |
 | `LLM05-*-001` | **OWASP LLM05** Insecure LLM Output Handling | Critical / High |
 | `LLM06-AGENCY-001` | **OWASP LLM06** Excessive Agency (unapproved dangerous tool action, v2.2.0) | High |
-| `LLM07-SYSLEAK-001` | **OWASP LLM07** Secret Embedded in System Prompt (v2.2.0) | High |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** Secret Embedded in System Prompt, incl. string constants (v2.2.0 / v2.3.0) | High |
 | `LLM08-VECTOR-001` | **OWASP LLM08** Unvalidated Data in Vector Store (v2.2.0) | Medium |
-| `LLM10-UNBOUNDED-001` | **OWASP LLM10** LLM Call Without Output Token Limit (v2.2.0) | Low |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** LLM Call Without Output Token Limit / in Unbounded Retry Loop (v2.2.0 / v2.3.0) | Low |
 | `LLMSCAN-SUPPRESS-001` | Suppression comment without reason | Low |
 
 ---

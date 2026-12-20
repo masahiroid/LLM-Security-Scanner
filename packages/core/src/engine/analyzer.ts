@@ -7,7 +7,7 @@ import {
   matchesCustom,
 } from '../languages/spec';
 import { KIND_META } from '../rules';
-import { AMBIGUOUS_SUMMARY_NAMES, CLEAN_UNARY_OPERATORS } from '../constants';
+import { AMBIGUOUS_SUMMARY_NAMES, CLEAN_UNARY_OPERATORS, STRING_LITERAL_TYPES } from '../constants';
 import type { Finding, LanguageId, OriginKind } from '../types';
 import {
   CALL_TYPES,
@@ -29,6 +29,7 @@ import {
   isToolDefinitionCall,
 } from './agency-detector';
 import { lacksOutputTokenLimit } from './consumption-detector';
+import { isUnboundedLoop } from './loop-detector';
 import {
   containsSystemPromptSecret,
   detectHardcodedSecret,
@@ -67,6 +68,10 @@ export class Analyzer {
   private readonly returns: T[] = [];
   /** 承認ステップのないエージェントツール本体の解析中の深さ（OWASP LLM06） */
   private unapprovedToolDepth = 0;
+  /** 試行回数の上限がない無限ループ本体の解析中の深さ（OWASP LLM10） */
+  private unboundedLoopDepth = 0;
+  /** 変数名 → 代入された文字列リテラル（定数経由のシステムプロンプト追跡用、OWASP LLM07） */
+  private readonly stringConstants = new Map<string, Node>();
 
   constructor(
     private readonly input: AnalyzeInput,
@@ -118,6 +123,11 @@ export class Analyzer {
   }
 
   private evInner(node: Node): T {
+    if (isUnboundedLoop(node)) return this.withDepth('unboundedLoopDepth', true, () => this.evNode(node));
+    return this.evNode(node);
+  }
+
+  private evNode(node: Node): T {
     const type = node.type;
     if (CLEAN_TYPES.has(type)) return null;
     if (FUNCTION_TYPES.has(type)) {
@@ -358,12 +368,26 @@ export class Analyzer {
     }
 
     if (augmented && left) t = union(this.ev(left), t, true);
+    this.recordStringConstant(left, right, augmented);
     if (left) {
       const name = this.bindingName(left);
       t = t && name ? addStep(t, step(node, `${name} に代入`)) : t;
       this.bindPattern(left, t, augmented);
     }
     return t;
+  }
+
+  /** `NAME = "..."` の文字列リテラルを記録する（再代入・複合代入で上書き・破棄） */
+  private recordStringConstant(left: Node | null, right: Node | null, augmented: boolean): void {
+    if (!left || (left.type !== 'identifier' && left.type !== 'variable_name')) return;
+    if (!augmented && right && STRING_LITERAL_TYPES.has(right.type)) this.stringConstants.set(left.text, right);
+    else this.stringConstants.delete(left.text);
+  }
+
+  /** システムプロンプトとして渡されたノードを、変数なら代入された文字列リテラルへ解決する */
+  private resolveStringConstant(node: Node): Node {
+    if (node.type !== 'identifier' && node.type !== 'variable_name') return node;
+    return this.stringConstants.get(node.text) ?? node;
   }
 
   private evFor(node: Node): T {
@@ -581,10 +605,11 @@ export class Analyzer {
     const fn = this.scope.functionName;
     for (const sysTarget of extractSystemPromptTargets(call, this.spec, this.input.ctx)) {
       this.checkSink('prompti', sysTarget, node, `${call.path}（システムプロンプト）`);
-      if (containsSystemPromptSecret(sysTarget)) {
+      const promptLiteral = this.resolveStringConstant(sysTarget);
+      if (containsSystemPromptSecret(promptLiteral)) {
         this.reporter.reportStatic(
           'syspromptleak',
-          sysTarget,
+          promptLiteral,
           `${call.path} のシステムプロンプトに接続文字列・パスワード等の機密値が含まれています`,
           `システムプロンプト内の機密値: ${call.path}`,
           fn,
@@ -603,7 +628,18 @@ export class Analyzer {
     for (const target of extractVectorStoreTargets(call)) {
       this.checkSink('vector', target, node, `${call.path}（ベクトルストア）`);
     }
-    if (this.spec.sourceForCall(call, this.input.ctx)?.kind === 'llm' && lacksOutputTokenLimit(call)) {
+    const isLlmCall = this.spec.sourceForCall(call, this.input.ctx)?.kind === 'llm';
+    if (isLlmCall && this.unboundedLoopDepth > 0) {
+      this.reporter.reportStatic(
+        'unbounded',
+        node,
+        `${call.path} が試行回数の上限がない無限ループ内で呼び出されています`,
+        `上限のないループ内の LLM 呼び出し: ${call.path}`,
+        fn,
+        'medium',
+      );
+    }
+    if (isLlmCall && lacksOutputTokenLimit(call)) {
       this.reporter.reportStatic(
         'unbounded',
         node,
@@ -617,12 +653,17 @@ export class Analyzer {
 
   /** 承認ステップのないツール本体を解析している間だけ深さを上げる */
   private withToolScope<R>(active: boolean, fn: () => R): R {
+    return this.withDepth('unapprovedToolDepth', active, fn);
+  }
+
+  /** 指定した深さカウンタを処理の間だけ上げる */
+  private withDepth<R>(key: 'unapprovedToolDepth' | 'unboundedLoopDepth', active: boolean, fn: () => R): R {
     if (!active) return fn();
-    this.unapprovedToolDepth++;
+    this[key]++;
     try {
       return fn();
     } finally {
-      this.unapprovedToolDepth--;
+      this[key]--;
     }
   }
 
@@ -631,6 +672,8 @@ export class Analyzer {
   private analyzeFunction(node: Node, isRoute = false): void {
     const outer = this.scope;
     const outerFn = this.currentFn;
+    const outerLoopDepth = this.unboundedLoopDepth;
+    this.unboundedLoopDepth = 0;
     this.currentFn = node;
     const name = this.functionName(node);
     const isolated = this.spec.family === 'php' && node.type !== 'arrow_function';
@@ -660,6 +703,7 @@ export class Analyzer {
     } finally {
       this.scope = outer;
       this.currentFn = outerFn;
+      this.unboundedLoopDepth = outerLoopDepth;
     }
   }
 

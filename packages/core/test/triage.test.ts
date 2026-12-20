@@ -65,3 +65,27 @@ describe('optional AI triage privacy and provider contracts', () => {
     expect(parseTriageResponse('```json\n' + JSON.stringify(answer) + '\n```', 'original', 'ollama', 'model').verdict).toBe('true_positive');
   });
 });
+
+describe('buildTriageInput（VS Code / CLI 共通の入力構築）', () => {
+  it('0-based の範囲を 1-based の行に変換し、ファイルパスを含めない', async () => {
+    const { buildTriageInput } = await import('../src/triage-input');
+    const source = 'def f(x):\n    return eval(x)\n';
+    const input = await buildTriageInput(
+      {
+        ruleId: 'PY-CODEI-001',
+        severity: 'Error',
+        message: 'eval',
+        language: 'python',
+        range: { start: { line: 1, column: 11 }, end: { line: 1, column: 18 } },
+        trace: ['step'],
+      },
+      source,
+      false,
+    );
+    expect(input.filePath).toBe('');
+    expect(input.startLine).toBe(2);
+    expect(input.endLine).toBe(2);
+    expect(input.trace).toEqual(['step']);
+    expect(input.isJa).toBe(false);
+  });
+});

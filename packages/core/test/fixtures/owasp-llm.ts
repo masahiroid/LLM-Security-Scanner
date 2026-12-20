@@ -79,3 +79,59 @@ app.get('/search', async (req, res) => {
   const docs = await vectorStore.similaritySearch(q, 4);
   res.json(docs);
 });
+
+const LEAKY_PROMPT = 'Connect with mysql://root:hunter2pass@db.internal/app'; // expect: LLM07-SYSLEAK-001
+const SAFE_PROMPT = 'You are a helpful assistant.';
+
+export async function leakyConstantPrompt(question: string) {
+  return openai.chat.completions.create({
+    model: 'gpt-4o',
+    max_tokens: 256,
+    messages: [
+      { role: 'system', content: LEAKY_PROMPT },
+      { role: 'user', content: question },
+    ],
+  });
+}
+
+export async function safeConstantPrompt(question: string) {
+  // 安全：定数のシステムプロンプトに機密値がない
+  return openai.chat.completions.create({
+    model: 'gpt-4o',
+    max_tokens: 256,
+    messages: [
+      { role: 'system', content: SAFE_PROMPT },
+      { role: 'user', content: question },
+    ],
+  });
+}
+
+export async function retryForever(question: string) {
+  for (;;) {
+    try {
+      return await openai.chat.completions.create({ // expect: LLM10-UNBOUNDED-001
+        model: 'gpt-4o',
+        max_tokens: 256,
+        messages: [{ role: 'user', content: question }],
+      });
+    } catch {
+      // 失敗しても無限に再試行する
+    }
+  }
+}
+
+export async function retryBounded(question: string) {
+  // 安全：試行回数に上限がある
+  let attempt = 0;
+  while (true) {
+    try {
+      return await openai.chat.completions.create({
+        model: 'gpt-4o',
+        max_tokens: 256,
+        messages: [{ role: 'user', content: question }],
+      });
+    } catch (e) {
+      if (++attempt >= 3) throw e;
+    }
+  }
+}

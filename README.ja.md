@@ -37,6 +37,8 @@ AI の判定・修正は誤りやコード中の指示による影響を含む�
   OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, Vercel AI SDK などの LLM 応答に加え、AI エージェントのツール呼び出し引数（`tool_call.function.arguments`, `tool_input`）や **Model Context Protocol (MCP)** のツール引数（`request.params.arguments`）が出力シンク（SQL、eval、シェル、innerHTML 等）へ渡る危険な経路を自動検出。
 - **OWASP LLM Top 10 (2025) の対応拡大 — v2.2.0**:
   LLM06 過剰な権限付与（`needsApproval`・`interrupt()` 等の承認なしにシェル・コード実行・ファイル書き込みを行うエージェントツール）、LLM07 システムプロンプト漏えい（接続文字列・パスワードの埋め込み）、LLM08 ベクトル/埋め込みの弱点（外部入力のベクトルストア投入・RAG メタデータフィルタへの使用）、LLM10 無制限な消費（`max_tokens` のない LLM API 呼び出し）を新たに検出。
+- **LLM07 / LLM10 の検出強化 — v2.3.0**:
+  LLM07 は文字列定数で定義したシステムプロンプト（`SYSTEM_PROMPT = "..."`）も追跡し、定義箇所で機密値を報告します。LLM10 は試行回数の上限がない再試行ループ（カウンタ比較のない `while True` / `while (true)` / `for (;;)`）内の LLM 呼び出しも検出します。VS Code の AI トリアージは CLI と同じ core の入力構築処理を使うようになりました。
 - **依存パッケージの脆弱性ゼロ — v2.2.1**:
   ビルド・テスト用ツール（vitest 5、@vscode/vsce 4、esbuild 0.28）を更新し、`npm audit` の既知の脆弱性を 0 件にしました。
 - **高精度な無害化判定（誤検知防止）**:
@@ -157,9 +159,9 @@ node packages/cli/dist/cli.js scan --triage --triage-provider anthropic --triage
 | `LLM02-SECRET-001` | **OWASP LLM02** | High | ソースコード内にハードコードされた API キー・機密トークン |
 | `LLM05-*-001` | **OWASP LLM05** | Critical / High | LLM の応答が危険な処理へ到達（不適切な出力処理） |
 | `LLM06-AGENCY-001` | **OWASP LLM06** | High | エージェントのツール（`@tool`・`tool({ execute })`・`DynamicTool`）が承認ステップなしにシェル・コード実行・ファイル書き込みを行う（v2.2.0） |
-| `LLM07-SYSLEAK-001` | **OWASP LLM07** | High | システムプロンプトに接続文字列・パスワード・トークンを埋め込んでいる（v2.2.0） |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** | High | システムプロンプト（文字列定数経由を含む）に接続文字列・パスワード・トークンを埋め込んでいる（v2.2.0 / v2.3.0） |
 | `LLM08-VECTOR-001` | **OWASP LLM08** | Medium | 外部入力をそのままベクトルストアへ投入、または RAG のメタデータフィルタに使用（v2.2.0） |
-| `LLM10-UNBOUNDED-001` | **OWASP LLM10** | Low | 出力トークン上限（`max_tokens`）のない LLM API 呼び出し（v2.2.0） |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** | Low | 出力トークン上限（`max_tokens`）のない LLM API 呼び出し、または試行回数の上限がないループ内の呼び出し（v2.2.0 / v2.3.0） |
 | `LLMSCAN-SUPPRESS-001` | 理由のない抑制 | Low | 理由の明記がない抑制コメント |
 
 ---

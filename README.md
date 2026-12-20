@@ -35,6 +35,8 @@ AI output can be incorrect or manipulated by source comments. Findings and basel
   Traces data flow from LLM model outputs (OpenAI, Anthropic, Gemini, Ollama, LangChain, LlamaIndex, Vercel AI SDK) as well as AI agent tool calls (`tool_call.function.arguments`, `tool_input`) and **Model Context Protocol (MCP)** tool handlers (`request.params.arguments`) directly to dangerous sinks (such as dynamic execution, database queries, and raw HTML rendering).
 - **OWASP LLM Top 10 (2025) coverage — v2.2.0**:
   Adds LLM06 Excessive Agency (agent tools that run shell / code / file writes without `needsApproval`, `interrupt()` or a confirmation step), LLM07 System Prompt Leakage (connection strings or passwords in system prompts), LLM08 Vector & Embedding Weaknesses (untrusted input indexed into vector stores or used as RAG metadata filters), and LLM10 Unbounded Consumption (direct LLM API calls without `max_tokens`).
+- **Deeper LLM07 / LLM10 checks — v2.3.0**:
+  LLM07 now follows system prompts defined as string constants (`SYSTEM_PROMPT = "..."`) and reports the secret at its definition. LLM10 also flags LLM calls inside retry loops with no attempt limit (`while True` / `while (true)` / `for (;;)` without a counter check). VS Code AI triage now builds its request through the same core logic as the CLI.
 - **Dependency security — v2.2.1**:
   Build and test toolchain updated (vitest 5, @vscode/vsce 4, esbuild 0.28) so `npm audit` reports 0 known vulnerabilities.
 - **Intelligent Taint & Sanitizer Algebra**:
@@ -155,9 +157,9 @@ node packages/cli/dist/cli.js scan --triage --triage-provider anthropic --triage
 | `LLM02-SECRET-001` | **OWASP LLM02** | High | Hardcoded LLM / Cloud API key or token in source code |
 | `LLM05-*-001` | **OWASP LLM05** | Critical / High | LLM output flowing directly to dangerous sink |
 | `LLM06-AGENCY-001` | **OWASP LLM06** | High | Agent tool (`@tool`, `tool({ execute })`, `DynamicTool`) runs shell / code / file writes without an approval step (v2.2.0) |
-| `LLM07-SYSLEAK-001` | **OWASP LLM07** | High | Connection string, password or token embedded in a system prompt (v2.2.0) |
+| `LLM07-SYSLEAK-001` | **OWASP LLM07** | High | Connection string, password or token embedded in a system prompt, including via string constants (v2.2.0 / v2.3.0) |
 | `LLM08-VECTOR-001` | **OWASP LLM08** | Medium | Untrusted input indexed into a vector store or used as a RAG metadata filter (v2.2.0) |
-| `LLM10-UNBOUNDED-001` | **OWASP LLM10** | Low | Direct LLM API call without an output token limit (`max_tokens`) (v2.2.0) |
+| `LLM10-UNBOUNDED-001` | **OWASP LLM10** | Low | Direct LLM API call without an output token limit (`max_tokens`), or inside a retry loop with no attempt limit (v2.2.0 / v2.3.0) |
 | `LLMSCAN-SUPPRESS-001` | Invalid Suppression | Low | Suppression comment without reason |
 
 ---
